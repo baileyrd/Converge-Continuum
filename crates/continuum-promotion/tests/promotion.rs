@@ -425,3 +425,28 @@ fn configuration_cannot_redirect_or_widen_the_update() {
     let tags = support::run(&f.remote_dir, &["tag", "--list"], b"", None).expect("tags");
     assert_eq!(tags, "", "only the leased branch moved");
 }
+
+#[test]
+fn a_head_the_remote_says_lands_the_candidate_confirms_and_others_diverge() {
+    let mut f = Fixture::new();
+    let candidate = f.candidate("c1");
+    let merge = f.candidate("provider merge commit");
+    let (id, permit) = f.prepare(&candidate).expect("prepare");
+    let mut remote = Scripted::at(&merge);
+    remote.landing = Some(merge.clone());
+    assert_eq!(
+        f.promote(&permit, &mut remote, &id).expect("promote"),
+        Phase::Confirmed
+    );
+    assert_eq!(remote.sent, 0);
+
+    let other = f.candidate("c2");
+    let (id, permit) = f.prepare(&other).expect("prepare");
+    let mut remote = Scripted::at(&merge);
+    assert_eq!(
+        f.promote(&permit, &mut remote, &id).expect("promote"),
+        Phase::Diverged {
+            observed: Some(merge)
+        }
+    );
+}

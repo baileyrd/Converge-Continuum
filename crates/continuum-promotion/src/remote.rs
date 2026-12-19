@@ -53,4 +53,17 @@ pub trait Remote {
         expected: &GitObjectId,
         new: &GitObjectId,
     ) -> Cas;
+    /// Whether the branch holding `head` means `candidate` landed on `base`.
+    /// Asked only when `head` is neither of them. The default, for a remote
+    /// that moves the ref to the candidate itself, is no. A provider that lands
+    /// through its own merge commit answers yes only for a commit whose parents
+    /// are exactly `[base, candidate]`.
+    fn lands(
+        &mut self,
+        _head: &GitObjectId,
+        _base: &GitObjectId,
+        _candidate: &GitObjectId,
+    ) -> Result<bool, RemoteError> {
+        Ok(false)
+    }
 }

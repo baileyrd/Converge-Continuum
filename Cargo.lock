@@ -236,6 +236,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "continuum-merge"
+version = "0.1.0"
+dependencies = [
+ "continuum-application",
+ "continuum-authority",
+ "continuum-closure",
+ "continuum-coordinator",
+ "continuum-git",
+ "continuum-journal",
+ "continuum-kernel",
+ "continuum-ports",
+ "continuum-promotion",
+ "continuum-store",
+ "continuum-validation",
+ "continuum-worktree",
+ "serde_json",
+ "sha2",
+]
+
+[[package]]
 name = "continuum-planner"
 version = "0.1.0"
 dependencies = [

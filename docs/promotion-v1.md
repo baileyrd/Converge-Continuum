@@ -99,9 +99,13 @@ exit without one, or a run past the timeout (the process is killed) is
 child clears the ambient repository variables (`clear_ambient_env`) and sets
 `GIT_TERMINAL_PROMPT=0`. No credential handling changes.
 
-A GitHub provider adapter must use the same Git transport. The REST "update a
-reference" endpoint takes no expected old value, only `force`, so it cannot
-establish the precondition and must not be used for promotion.
+The REST "update a reference" endpoint takes no expected old value, only
+`force`, so it cannot establish the precondition and must not be used for
+promotion. A provider that lands through its own merge (`merge-v1.md`, #916:
+GitHub's pull request merge with the head pinned, so its protections run)
+implements `Remote::lands`: the branch then holds a merge commit, which counts
+as the candidate only if its parents are exactly `[expected base, candidate]`.
+The default is `false`, so `GitRemote` is unchanged.
 
 ## Storage
 

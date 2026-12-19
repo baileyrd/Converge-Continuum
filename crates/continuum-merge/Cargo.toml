@@ -1,0 +1,24 @@
+[package]
+name = "continuum-merge"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+continuum-authority = { path = "../continuum-authority" }
+continuum-coordinator = { path = "../continuum-coordinator" }
+continuum-git = { path = "../continuum-git" }
+continuum-journal = { path = "../continuum-journal" }
+continuum-kernel = { path = "../continuum-kernel" }
+continuum-ports = { path = "../continuum-ports" }
+continuum-promotion = { path = "../continuum-promotion" }
+continuum-validation = { path = "../continuum-validation" }
+# GitHub's REST responses are JSON; already locked (continuum-deps, continuum-history).
+serde_json = "1.0.149"
+sha2 = "0.10.9"
+
+[dev-dependencies]
+continuum-application = { path = "../continuum-application" }
+continuum-closure = { path = "../continuum-closure" }
+continuum-store = { path = "../continuum-store" }
+continuum-worktree = { path = "../continuum-worktree" }

@@ -181,6 +181,8 @@ pub struct Scripted {
     pub steps: VecDeque<Step>,
     pub sent: usize,
     pub read_fails: bool,
+    /// A head this remote says lands the candidate (a provider merge commit).
+    pub landing: Option<GitObjectId>,
 }
 
 impl Scripted {
@@ -191,6 +193,7 @@ impl Scripted {
             steps: VecDeque::new(),
             sent: 0,
             read_fails: false,
+            landing: None,
         }
     }
     pub fn then(mut self, steps: &[Step]) -> Self {
@@ -235,6 +238,14 @@ impl Remote for Scripted {
             }
             Step::Unsupported | Step::CrashBeforeSend => unreachable!("handled above"),
         }
+    }
+    fn lands(
+        &mut self,
+        head: &GitObjectId,
+        _: &GitObjectId,
+        _: &GitObjectId,
+    ) -> Result<bool, RemoteError> {
+        Ok(self.landing.as_ref() == Some(head))
     }
 }
 

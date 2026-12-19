@@ -7,7 +7,7 @@ use continuum_journal::Journal;
 use crate::{
     PromotionError,
     model::{Observed, Operation, OperationId, Phase},
-    promotions::{Promotions, classify},
+    promotions::{Promotions, observe, outcome},
     remote::{Remote, RemoteError},
 };
 
@@ -90,14 +90,14 @@ impl Promotions {
             was: op.phase.clone(),
             disposition,
         };
-        let seen = match remote.read(&op.intent.target.branch) {
+        let seen = match observe(remote, &op.intent) {
             Ok(seen) => seen,
             Err(e) => return Ok(recovered(Disposition::Blocked(Blocker::Unreadable(e)))),
         };
         let settled = matches!(op.phase, Phase::Prepared | Phase::RetryEligible { .. });
-        let phase = match Observed::of(&op.intent, seen.clone()) {
+        let phase = match seen {
             Observed::Base if settled => op.phase.clone(),
-            _ => self.finish(journal, id, classify(&op.intent, seen))?,
+            seen => self.finish(journal, id, outcome(seen))?,
         };
         let disposition = match phase {
             Phase::Prepared | Phase::RetryEligible { .. } => self.resumable(&op, objects),

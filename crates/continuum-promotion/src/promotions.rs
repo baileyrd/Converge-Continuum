@@ -14,7 +14,7 @@ use crate::{
     PromotionError,
     codec::{self, Event, Outcome},
     model::{Intent, Observed, Operation, OperationId, Phase, RetryPolicy},
-    remote::{Cas, Remote},
+    remote::{Cas, Remote, RemoteError},
 };
 
 const SCHEMA: u16 = 1;
@@ -149,10 +149,7 @@ impl Promotions {
             return Err(PromotionError::WrongRemote);
         }
         let target = &op.intent.target;
-        let before = remote
-            .read(&target.branch)
-            .map_err(PromotionError::Remote)?;
-        match Observed::of(&op.intent, before) {
+        match observe(remote, &op.intent).map_err(PromotionError::Remote)? {
             Observed::Candidate => return self.finish(journal, id, Outcome::Confirmed),
             Observed::Other(seen) => return self.finish(journal, id, Outcome::Diverged(seen)),
             Observed::Base => {}
@@ -199,10 +196,8 @@ impl Promotions {
         if remote.repository() != &op.intent.target.repository {
             return Err(PromotionError::WrongRemote);
         }
-        let seen = remote
-            .read(&op.intent.target.branch)
-            .map_err(PromotionError::Remote)?;
-        self.finish(journal, id, classify(&op.intent, seen))
+        let seen = observe(remote, &op.intent).map_err(PromotionError::Remote)?;
+        self.finish(journal, id, outcome(seen))
     }
 
     /// Cancel an operation with no update in flight. Only the intent's actor may.
@@ -333,8 +328,25 @@ fn check_candidate(
     Ok(())
 }
 
-pub(crate) fn classify(intent: &Intent, seen: Option<continuum_kernel::GitObjectId>) -> Outcome {
-    match Observed::of(intent, seen) {
+/// Read the branch and classify it against `intent`. A head that is neither
+/// base nor candidate is the candidate landing if the remote says it lands it
+/// ([`Remote::lands`], e.g. a provider's merge commit of exactly base and
+/// candidate).
+pub(crate) fn observe(remote: &mut dyn Remote, intent: &Intent) -> Result<Observed, RemoteError> {
+    let target = &intent.target;
+    let seen = remote.read(&target.branch)?;
+    Ok(match Observed::of(intent, seen) {
+        Observed::Other(Some(head))
+            if remote.lands(&head, &target.expected_base, &target.candidate)? =>
+        {
+            Observed::Candidate
+        }
+        observed => observed,
+    })
+}
+
+pub(crate) fn outcome(observed: Observed) -> Outcome {
+    match observed {
         Observed::Candidate => Outcome::Confirmed,
         Observed::Base => Outcome::BaseUnchanged,
         Observed::Other(seen) => Outcome::Diverged(seen),
@@ -342,8 +354,8 @@ pub(crate) fn classify(intent: &Intent, seen: Option<continuum_kernel::GitObject
 }
 
 fn read_back(remote: &mut dyn Remote, intent: &Intent) -> Outcome {
-    match remote.read(&intent.target.branch) {
-        Ok(seen) => classify(intent, seen),
+    match observe(remote, intent) {
+        Ok(seen) => outcome(seen),
         Err(e) => Outcome::Unknown(codec::reason(&format!("read back failed: {e}"))),
     }
 }
